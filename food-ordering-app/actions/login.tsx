@@ -2,23 +2,33 @@
 
 import { cookies } from "next/headers"
 import { redirect } from "next/navigation"
-import pool from "../lib/db"
+import prisma from "../lib/prisma" 
 
-export default async function login( formData:FormData){
-    const email=formData.get("email")
-    const password=formData.get("password")
+export default async function login(formData: FormData) {
+    const email = formData.get("email") as string
+    const password = formData.get("password") as string
 
     console.log("Logging in user")
 
-    const result = await pool.query("SELECT id, username, email FROM users WHERE email = $1 AND password = $2 LIMIT 1", [email, password])
+    const user = await prisma.user.findFirst({
+        where: {
+            email: email,
+            password: password,
+        },
+        select: {
+            id: true, 
+            username: true,
+            email: true,
+        },
+    })
 
-    if (result.rowCount === 0) {
-        console.log("Invalid email or password" )
+    if (!user) {
+        console.log("Invalid email or password")
         return
     }
 
     const cookieStore = await cookies()
-    cookieStore.set("auth-user", String(result.rows[0].id))
+    cookieStore.set("auth-user", String(user.id))
 
     console.log("User logged in successfully")
     redirect("/")
